@@ -1,0 +1,10 @@
+# Base dataset config for NEU-DET in YOLO format.
+# The train/val entries are injected per fold by scripts/run_neu_det_fold.py.
+path: /absolute/path/to/NEU-DET
+names:
+  0: crazing
+  1: inclusion
+  2: patches
+  3: pitted_surface
+  4: rolled_in_scale
+  5: scratches

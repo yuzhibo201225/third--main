@@ -324,3 +324,86 @@ python scripts/infer_trt.py --model yolov8n.engine
 - [OpenCV](https://opencv.org/)
 - [CBAM: Convolutional Block Attention Module](https://arxiv.org/abs/1807.06521)
 - SORT / DeepSORT 多目标追踪算法
+
+---
+
+## NEU-DET 公平对比实验（RT-DETR vs YOLO）
+
+> 目标：在**同一数据划分协议**下，对 RT-DETR 和 YOLO 进行可复现对比。
+
+### 1) 准备依赖
+
+```bash
+pip install -r requirements.txt
+pip install pyyaml>=6.0
+```
+
+### 2) 生成 4-fold stratified CV 划分
+
+```bash
+python scripts/create_neu_det_cv_splits.py \
+  --images-dir /path/to/NEU-DET/images \
+  --labels-dir /path/to/NEU-DET/labels \
+  --output-dir runs/neu_det/splits \
+  --num-folds 4 \
+  --seed 42
+```
+
+### 3) 运行单折 smoke test（推荐先 dry-run）
+
+```bash
+# RT-DETR fold 0
+python scripts/run_neu_det_fold.py \
+  --model-name rtdetr \
+  --fold-id 0 \
+  --splits-root runs/neu_det/splits \
+  --dataset-yaml configs/neu_det.dataset.yaml \
+  --epochs 1 \
+  --batch 2 \
+  --device cpu \
+  --seed 42 \
+  --dry-run
+
+# YOLO fold 0
+python scripts/run_neu_det_fold.py \
+  --model-name yolo \
+  --fold-id 0 \
+  --splits-root runs/neu_det/splits \
+  --dataset-yaml configs/neu_det.dataset.yaml \
+  --epochs 1 \
+  --batch 2 \
+  --device cpu \
+  --seed 42 \
+  --dry-run
+```
+
+### 4) 正式训练与评估（每折一条命令）
+
+```bash
+python scripts/run_neu_det_fold.py --model-name rtdetr --fold-id 0 --dataset-yaml configs/neu_det.dataset.yaml
+python scripts/run_neu_det_fold.py --model-name yolo   --fold-id 0 --dataset-yaml configs/neu_det.dataset.yaml
+```
+
+脚本会输出统一指标：
+- `model_name`
+- `fold_id`
+- `seed`
+- `AP50`
+- `mAP50_95`
+- `per_class_AP`
+
+并保存到：
+- `runs/neu_det/{model}/fold_{k}/metrics.json`
+- `runs/neu_det/cv_metrics.csv`
+
+### 5) 导出统计分析输入表（ANOVA/Tukey HSD）
+
+```bash
+python scripts/export_stats_tables.py \
+  --input-csv runs/neu_det/cv_metrics.csv \
+  --output-dir runs/neu_det/stats
+```
+
+输出：
+- `runs/neu_det/stats/anova_ready_metrics_long.csv`
+- `runs/neu_det/stats/anova_ready_per_class_long.csv`
